@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NyumbaHunt KE — Find Your Next Home in Nairobi & Kiambu</title>
+<meta name="description" content="Browse vacant bedsitters, 1, 2 & 3 bedroom houses across Nairobi and Kiambu. Contact landlords and agents directly." />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --soft:#1f2630; --line:#2a3340;
+    --text:#e9eef5; --muted:#9aa4b2; --brand:#22c55e; --brand-2:#16a34a;
+    --accent:#fbbf24; --danger:#ef4444;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  a{color:inherit;text-decoration:none}
+  header{
+    background:linear-gradient(135deg,#0f172a 0%,#064e3b 100%);
+    padding:18px 24px;display:flex;align-items:center;justify-content:space-between;
+    position:sticky;top:0;z-index:1000;border-bottom:1px solid var(--line)
+  }
+  .logo{font-weight:800;font-size:22px;letter-spacing:-.5px}
+  .logo span{color:var(--brand)}
+  .tag{font-size:12px;color:var(--muted);margin-top:2px}
+  .hero{
+    padding:60px 24px 30px;text-align:center;
+    background:radial-gradient(1200px 400px at 50% -100px,rgba(34,197,94,.18),transparent 60%);
+  }
+  .hero h1{font-size:clamp(28px,4.5vw,52px);margin:0 0 12px;font-weight:800;letter-spacing:-1px}
+  .hero h1 em{font-style:normal;color:var(--brand);background:linear-gradient(90deg,var(--brand),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);max-width:640px;margin:0 auto 28px;font-size:16px}
+  .filters{
+    max-width:1200px;margin:0 auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:16px;display:grid;
+    grid-template-columns:repeat(5,1fr);gap:12px
+  }
+  .filters input,.filters select{
+    background:var(--soft);border:1px solid var(--line);color:var(--text);
+    padding:12px 14px;border-radius:10px;font-size:14px;width:100%
+  }
+  .filters button{
+    background:var(--brand);color:#06231a;border:0;padding:12px 18px;border-radius:10px;
+    font-weight:700;cursor:pointer;transition:.2s
+  }
+  .filters button:hover{background:var(--brand-2);color:#fff}
+  @media (max-width:900px){.filters{grid-template-columns:1fr 1fr}}
+  main{display:grid;grid-template-columns:1.1fr 1fr;gap:0;max-width:1400px;margin:24px auto;padding:0 16px}
+  @media (max-width:1000px){main{grid-template-columns:1fr}}
+  .listings{padding-right:12px;max-height:80vh;overflow-y:auto}
+  .listings::-webkit-scrollbar{width:8px}
+  .listings::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+  .count{color:var(--muted);font-size:13px;margin:0 4px 12px}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;margin-bottom:14px;cursor:pointer;transition:.2s
+  }
+  .card:hover{border-color:var(--brand);transform:translateY(-2px)}
+  .card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card h3{margin:0 0 4px;font-size:17px}
+  .loc{color:var(--muted);font-size:13px}
+  .price{color:var(--brand);font-weight:800;font-size:18px;white-space:nowrap}
+  .badge{display:inline-block;background:var(--soft);border:1px solid var(--line);color:var(--muted);
+    padding:3px 9px;border-radius:999px;font-size:11px;margin:8px 6px 0 0}
+  .badge.type{background:rgba(34,197,94,.12);color:var(--brand);border-color:rgba(34,197,94,.3)}
+  .contact{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+  .contact b{color:var(--text)}
+  .contact a{color:var(--accent);font-weight:600}
+  #map{height:80vh;border-radius:var(--radius);border:1px solid var(--line);position:sticky;top:90px}
+  footer{text-align:center;padding:30px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:30px}
+  .leaflet-popup-content{font-family:inherit}
+  .leaflet-popup-content b{color:#064e3b}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Nyumba<span>Hunt</span> KE</div>
+    <div class="tag">Find vacant homes across Nairobi & Kiambu</div>
+  </div>
+  <div class="tag" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <span>📞 Hotline: <b style="color:var(--accent)">0745 282 806</b></span>
+    <button id="adminBtn" onclick="openAdmin()" style="background:var(--accent);color:#1a1206;border:0;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700">⚙ Admin</button>
+    <button id="logoutBtn" onclick="logout()" style="display:none;background:transparent;border:1px solid var(--line);color:var(--text);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px">Log out</button>
+  </div>
+</header>
+
+<!-- Vacancy Notification Banner -->
+<div id="notifyBar" style="display:none;background:linear-gradient(90deg,#16a34a,#22c55e);color:#04150c;padding:12px 24px;text-align:center;font-weight:600;font-size:14px;cursor:pointer" onclick="document.getElementById('notifyBar').style.display='none'">
+  <span id="notifyText"></span> <span style="opacity:.6;font-weight:400;font-size:12px">· tap to dismiss</span>
+</div>
+
+<!-- Login Gate -->
+<div id="loginGate" style="position:fixed;inset:0;background:rgba(8,11,16,.92);backdrop-filter:blur(8px);z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="max-width:980px;width:100%;display:grid;grid-template-columns:1.1fr 1fr;gap:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)">
+    <!-- App Preview -->
+    <div style="background:linear-gradient(135deg,#064e3b 0%,#0f172a 100%);padding:36px;color:#fff;position:relative;overflow:hidden">
+      <div style="font-size:13px;color:var(--accent);letter-spacing:2px;font-weight:700">APP PREVIEW</div>
+      <h2 style="font-size:30px;margin:10px 0 6px;letter-spacing:-.5px">Nyumba<span style="color:var(--brand)">Hunt</span> KE</h2>
+      <p style="color:#cbd5e1;font-size:14px;margin:0 0 22px;line-height:1.5">Vacant homes across Nairobi & Kiambu — bedsitters to 3-bedroom houses, with maps, landlords and agents.</p>
+      <div style="display:grid;gap:10px">
+        <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px"><b>🏠 200+ Listings</b><div style="font-size:12px;color:#94a3b8">Westlands, Kilimani, Ruaka, Thika Rd…</div></div>
+        <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px"><b>🗺️ Live Map</b><div style="font-size:12px;color:#94a3b8">Click pins to view & contact</div></div>
+        <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px"><b>📞 Direct Contacts</b><div style="font-size:12px;color:#94a3b8">Landlord + agent on every listing</div></div>
+      </div>
+      <div style="position:absolute;bottom:-40px;right:-40px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(34,197,94,.35),transparent 70%)"></div>
+    </div>
+    <!-- Login Form -->
+    <div style="padding:40px 32px;display:flex;flex-direction:column;justify-content:center">
+      <h3 style="margin:0 0 6px;font-size:24px">Welcome back 👋</h3>
+      <p style="color:var(--muted);margin:0 0 24px;font-size:14px">Log in to browse vacant houses.</p>
+      <form onsubmit="event.preventDefault();login()" style="display:grid;gap:12px">
+        <input id="loginEmail" type="email" required placeholder="Email address" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:13px 14px;border-radius:10px;font-size:14px" />
+        <input id="loginPass" type="password" required placeholder="Password" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:13px 14px;border-radius:10px;font-size:14px" />
+        <button type="submit" style="background:var(--brand);color:#06231a;border:0;padding:13px;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px;margin-top:4px">Log In & Explore</button>
+        <button type="button" onclick="guestLogin()" style="background:transparent;color:var(--muted);border:1px solid var(--line);padding:12px;border-radius:10px;cursor:pointer;font-size:13px">Continue as Guest</button>
+      </form>
+      <p style="color:var(--muted);font-size:12px;text-align:center;margin:18px 0 0">Demo login — any email & password works.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  function login(){
+    const e=document.getElementById('loginEmail').value.trim();
+    if(!e) return;
+    sessionStorage.setItem('nh_user',e);
+    closeGate(e);
+  }
+  function guestLogin(){ sessionStorage.setItem('nh_user','Guest'); closeGate('Guest'); }
+  function closeGate(name){
+    document.getElementById('loginGate').style.display='none';
+    document.getElementById('logoutBtn').style.display='inline-block';
+    document.getElementById('logoutBtn').textContent='Log out ('+name.split('@')[0]+')';
+    setTimeout(()=>{ if(window._map) window._map.invalidateSize(); },100);
+  }
+  function logout(){ sessionStorage.removeItem('nh_user'); location.reload(); }
+  window.addEventListener('DOMContentLoaded',()=>{
+    const u=sessionStorage.getItem('nh_user');
+    if(u) closeGate(u);
+  });
+</script>
+
+<section class="hero">
+  <h1>Your next <em>home</em> is one search away.</h1>
+  <p>Browse verified bedsitters, 1, 2 & 3-bedroom houses in Westlands, Thika Road, Ruaka, Kikuyu, Ruiru and more. Talk directly to landlords and agents — no middlemen fees.</p>
+
+  <form class="filters" onsubmit="event.preventDefault();applyFilters()">
+    <input id="q" placeholder="🔎 Search e.g. Westlands, Ruaka..." />
+    <select id="region">
+      <option value="">All Regions</option>
+      <optgroup label="Nairobi">
+        <option>Westlands</option><option>Kilimani</option><option>Lavington</option>
+        <option>Karen</option><option>Langata</option><option>South B</option>
+        <option>South C</option><option>Embakasi</option><option>Donholm</option>
+        <option>Kasarani</option><option>Roysambu</option><option>Thika Road</option>
+        <option>Ngara</option><option>Parklands</option><option>CBD</option>
+      </optgroup>
+      <optgroup label="Kiambu">
+        <option>Kiambu Town</option><option>Ruaka</option><option>Ruiru</option>
+        <option>Juja</option><option>Thika</option><option>Kikuyu</option>
+        <option>Limuru</option><option>Banana</option><option>Kabete</option>
+        <option>Githunguri</option><option>Lari</option><option>Gatundu</option>
+      </optgroup>
+    </select>
+    <select id="type">
+      <option value="">All Types</option>
+      <option>Bedsitter</option>
+      <option>1 Bedroom</option>
+      <option>2 Bedroom</option>
+      <option>3 Bedroom</option>
+    </select>
+    <select id="price">
+      <option value="">Any Price</option>
+      <option value="15000">Under 15,000</option>
+      <option value="30000">Under 30,000</option>
+      <option value="50000">Under 50,000</option>
+      <option value="100000">Under 100,000</option>
+    </select>
+    <button type="submit">Search Homes</button>
+  </form>
+</section>
+
+<main>
+  <div>
+    <div class="count" id="count"></div>
+    <div class="listings" id="listings"></div>
+  </div>
+  <div id="map"></div>
+</main>
+
+<footer>
+  © 2026 NyumbaHunt KE — Connecting tenants with trusted landlords & agents across Kenya. 🇰🇪
+</footer>
+
+<!-- Admin Panel -->
+<div id="adminPanel" style="display:none;position:fixed;inset:0;background:rgba(8,11,16,.92);backdrop-filter:blur(8px);z-index:4000;padding:20px;overflow:auto">
+  <div style="max-width:1100px;margin:20px auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden">
+    <div style="padding:20px 26px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#1a1206,#0f172a)">
+      <div>
+        <h2 style="margin:0;font-size:22px">⚙ Admin Panel</h2>
+        <div style="color:var(--muted);font-size:12px;margin-top:4px">Manage vacant houses & notifications</div>
+      </div>
+      <button onclick="closeAdmin()" style="background:transparent;border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer">✕ Close</button>
+    </div>
+    <div style="padding:24px;display:grid;grid-template-columns:1fr 1.3fr;gap:24px" id="adminGrid">
+      <!-- Form -->
+      <div>
+        <h3 style="margin:0 0 12px;font-size:16px" id="formTitle">➕ Add New Listing</h3>
+        <form id="adminForm" onsubmit="event.preventDefault();saveListing()" style="display:grid;gap:10px">
+          <input id="f_id" type="hidden" />
+          <input id="f_title" required placeholder="Title e.g. 2BR with Balcony" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          <input id="f_region" required placeholder="Region e.g. Westlands" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          <select id="f_type" required style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px">
+            <option value="">Type…</option><option>Bedsitter</option><option>1 Bedroom</option><option>2 Bedroom</option><option>3 Bedroom</option>
+          </select>
+          <input id="f_price" required type="number" placeholder="Price (KES/month)" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input id="f_lat" required type="number" step="0.0001" placeholder="Latitude" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+            <input id="f_lng" required type="number" step="0.0001" placeholder="Longitude" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          </div>
+          <input id="f_landlord" required placeholder="Landlord name" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          <input id="f_phone" required placeholder="Landlord phone" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          <input id="f_agent" required placeholder="Agent — phone" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:8px" />
+          <label style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px">
+            <input id="f_vacant" type="checkbox" checked /> Vacant (notify users)
+          </label>
+          <div style="display:flex;gap:8px">
+            <button type="submit" style="background:var(--brand);color:#06231a;border:0;padding:11px;border-radius:8px;font-weight:700;cursor:pointer;flex:1">Save</button>
+            <button type="button" onclick="resetForm()" style="background:var(--soft);border:1px solid var(--line);color:var(--text);padding:11px 14px;border-radius:8px;cursor:pointer">Reset</button>
+          </div>
+        </form>
+      </div>
+      <!-- List -->
+      <div>
+        <h3 style="margin:0 0 12px;font-size:16px">🏘 All Listings (<span id="adminCount">0</span>)</h3>
+        <div id="adminList" style="display:grid;gap:8px;max-height:60vh;overflow:auto;padding-right:6px"></div>
+      </div>
+    </div>
+    <style>@media(max-width:800px){#adminGrid{grid-template-columns:1fr !important}}</style>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DEFAULT_LISTINGS = [
+  // Nairobi
+  {id:1,title:"Modern Bedsitter near Sarit",region:"Westlands",type:"Bedsitter",price:18000,lat:-1.2647,lng:36.8030,landlord:"Mr. James Mwangi",phone:"0712 345 678",agent:"Asha Realtors — 0722 110 220",vacant:true},
+  {id:2,title:"2BR Apartment with Balcony",region:"Westlands",type:"2 Bedroom",price:65000,lat:-1.2680,lng:36.8095,landlord:"Mrs. Wanjiku Kariuki",phone:"0733 456 789",agent:"Urban Keys — 0701 998 877"},
+  {id:3,title:"Spacious 3BR Family Home",region:"Kilimani",type:"3 Bedroom",price:95000,lat:-1.2906,lng:36.7833,landlord:"Mr. Otieno Odhiambo",phone:"0720 112 233",agent:"Pamoja Properties — 0711 223 344"},
+  {id:4,title:"1BR Studio near Yaya",region:"Kilimani",type:"1 Bedroom",price:42000,lat:-1.2935,lng:36.7860,landlord:"Ms. Faith Nduta",phone:"0715 776 554",agent:"Asha Realtors — 0722 110 220"},
+  {id:5,title:"Cozy Bedsitter Donholm",region:"Donholm",type:"Bedsitter",price:9500,lat:-1.2945,lng:36.8910,landlord:"Mr. Peter Kamau",phone:"0701 334 556",agent:"Eastlands Homes — 0729 445 667"},
+  {id:6,title:"2BR with Parking, Kasarani",region:"Kasarani",type:"2 Bedroom",price:28000,lat:-1.2200,lng:36.9000,landlord:"Mrs. Grace Achieng",phone:"0708 224 113",agent:"Northside Realty — 0700 776 554"},
+  {id:7,title:"Roysambu Bedsitter",region:"Roysambu",type:"Bedsitter",price:8500,lat:-1.2200,lng:36.8870,landlord:"Mr. Daniel Mutua",phone:"0721 887 665",agent:"Northside Realty — 0700 776 554"},
+  {id:8,title:"3BR Townhouse Karen",region:"Karen",type:"3 Bedroom",price:180000,lat:-1.3192,lng:36.7073,landlord:"Mr. Ravi Shah",phone:"0733 998 011",agent:"Karen Estates — 0722 554 332"},
+  {id:9,title:"1BR Lavington Gardens",region:"Lavington",type:"1 Bedroom",price:55000,lat:-1.2780,lng:36.7660,landlord:"Mrs. Hellen Wairimu",phone:"0714 223 998",agent:"Urban Keys — 0701 998 877"},
+  {id:10,title:"Thika Road 2BR (TRM)",region:"Thika Road",type:"2 Bedroom",price:32000,lat:-1.2150,lng:36.8880,landlord:"Mr. Stephen Njoroge",phone:"0726 778 990",agent:"Pamoja Properties — 0711 223 344"},
+  {id:11,title:"Embakasi 1BR Apartment",region:"Embakasi",type:"1 Bedroom",price:17000,lat:-1.3210,lng:36.8940,landlord:"Ms. Mercy Atieno",phone:"0703 882 110",agent:"Eastlands Homes — 0729 445 667"},
+  {id:12,title:"South B Bedsitter",region:"South B",type:"Bedsitter",price:11000,lat:-1.3100,lng:36.8390,landlord:"Mr. Vincent Owino",phone:"0719 445 223",agent:"South Realty — 0707 339 220"},
+  {id:13,title:"Parklands 2BR Modern",region:"Parklands",type:"2 Bedroom",price:48000,lat:-1.2600,lng:36.8200,landlord:"Mrs. Anita Patel",phone:"0734 112 003",agent:"Urban Keys — 0701 998 877"},
+  // Kiambu
+  {id:14,title:"Ruaka 1BR Furnished",region:"Ruaka",type:"1 Bedroom",price:25000,lat:-1.2080,lng:36.7740,landlord:"Mr. John Kimani",phone:"0722 443 887",agent:"Kiambu Homes — 0711 887 663"},
+  {id:15,title:"Spacious Bedsitter Ruaka",region:"Ruaka",type:"Bedsitter",price:12000,lat:-1.2090,lng:36.7720,landlord:"Mrs. Lucy Wambui",phone:"0708 332 119",agent:"Kiambu Homes — 0711 887 663"},
+  {id:16,title:"3BR Maisonette Ruiru",region:"Ruiru",type:"3 Bedroom",price:55000,lat:-1.1450,lng:36.9620,landlord:"Mr. Charles Maina",phone:"0721 663 887",agent:"Ruiru Realty — 0700 112 884"},
+  {id:17,title:"Juja 2BR near JKUAT",region:"Juja",type:"2 Bedroom",price:22000,lat:-1.1020,lng:37.0140,landlord:"Ms. Beatrice Wangari",phone:"0715 998 220",agent:"Juja Plots & Homes — 0729 776 110"},
+  {id:18,title:"Thika 1BR Affordable",region:"Thika",type:"1 Bedroom",price:14000,lat:-1.0333,lng:37.0833,landlord:"Mr. Samuel Gitau",phone:"0734 665 220",agent:"Thika Homes — 0701 443 996"},
+  {id:19,title:"Kikuyu 2BR Bungalow",region:"Kikuyu",type:"2 Bedroom",price:30000,lat:-1.2470,lng:36.6630,landlord:"Mrs. Esther Nyambura",phone:"0720 998 443",agent:"Kikuyu Estates — 0711 002 998"},
+  {id:20,title:"Limuru 3BR with Garden",region:"Limuru",type:"3 Bedroom",price:48000,lat:-1.1140,lng:36.6420,landlord:"Mr. Joseph Karanja",phone:"0726 332 887",agent:"Limuru Plots — 0707 998 220"},
+  {id:21,title:"Kiambu Town Bedsitter",region:"Kiambu Town",type:"Bedsitter",price:7500,lat:-1.1714,lng:36.8356,landlord:"Mrs. Sarah Njeri",phone:"0719 443 220",agent:"Kiambu Homes — 0711 887 663"},
+  {id:22,title:"Banana Hill 2BR",region:"Banana",type:"2 Bedroom",price:35000,lat:-1.1900,lng:36.7500,landlord:"Mr. Eric Kamau",phone:"0702 887 663",agent:"Banana Realty — 0700 554 332"},
+  {id:23,title:"Kabete 1BR Quiet Area",region:"Kabete",type:"1 Bedroom",price:18000,lat:-1.2580,lng:36.7150,landlord:"Ms. Pauline Wanjiru",phone:"0714 663 220",agent:"Kikuyu Estates — 0711 002 998"},
+  {id:24,title:"Githunguri 3BR Standalone",region:"Githunguri",type:"3 Bedroom",price:38000,lat:-1.0500,lng:36.7670,landlord:"Mr. Antony Mburu",phone:"0721 443 998",agent:"Highland Homes — 0707 220 887"},
+];
+// Add vacant:true to all defaults that lack it
+DEFAULT_LISTINGS.forEach(l=>{ if(l.vacant===undefined) l.vacant=true; });
+
+// Mutable store with localStorage persistence
+let LISTINGS = JSON.parse(localStorage.getItem('nh_listings') || 'null') || JSON.parse(JSON.stringify(DEFAULT_LISTINGS));
+function saveStore(){ localStorage.setItem('nh_listings', JSON.stringify(LISTINGS)); }
+
+const map = L.map('map').setView([-1.22, 36.85], 11); window._map = map;
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'&copy; OpenStreetMap', maxZoom:19
+}).addTo(map);
+
+const greenIcon = L.divIcon({
+  className:'',
+  html:'<div style="background:#22c55e;width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"></div>',
+  iconSize:[28,28],iconAnchor:[14,28]
+});
+
+let markers = [];
+function render(items){
+  const list = document.getElementById('listings');
+  document.getElementById('count').textContent = `${items.length} home${items.length!==1?'s':''} available`;
+  list.innerHTML = items.map(h=>`
+    <div class="card" onclick="focusListing(${h.id})" style="${h.vacant?'':'opacity:.55'}">
+      <div class="card-top">
+        <div>
+          <h3>${h.title}</h3>
+          <div class="loc">📍 ${h.region}, Kenya</div>
+        </div>
+        <div class="price">KES ${h.price.toLocaleString()}<div style="font-size:11px;color:var(--muted);font-weight:400">/month</div></div>
+      </div>
+      <span class="badge type">${h.type}</span>
+      <span class="badge" style="${h.vacant?'':'background:#444;color:#bbb'}">${h.vacant?'✅ Vacant now':'⛔ Occupied'}</span>
+      <div class="contact">
+        🏠 Landlord: <b>${h.landlord}</b> · <a href="tel:${h.phone.replace(/\s/g,'')}">${h.phone}</a><br/>
+        🧑‍💼 Agent: ${h.agent}
+      </div>
+    </div>
+  `).join('') || '<p style="color:var(--muted);text-align:center;padding:40px">No homes match your filters. Try widening the search.</p>';
+
+  markers.forEach(m=>map.removeLayer(m));
+  markers = items.map(h=>{
+    const m = L.marker([h.lat,h.lng],{icon:greenIcon, opacity:h.vacant?1:.5}).addTo(map)
+      .bindPopup(`<b>${h.title}</b><br/>${h.region} · ${h.type}<br/><b style="color:#22c55e">KES ${h.price.toLocaleString()}/mo</b><br/>📞 ${h.phone}<br/><small>${h.landlord}</small><br/><b>${h.vacant?'✅ Vacant':'⛔ Occupied'}</b>`);
+    m._id = h.id;
+    return m;
+  });
+}
+
+function focusListing(id){
+  const m = markers.find(x=>x._id===id);
+  if(m){ map.flyTo(m.getLatLng(),15,{duration:.8}); m.openPopup(); }
+}
+
+function applyFilters(){
+  const q = document.getElementById('q').value.toLowerCase();
+  const r = document.getElementById('region').value;
+  const t = document.getElementById('type').value;
+  const p = parseInt(document.getElementById('price').value)||Infinity;
+  render(LISTINGS.filter(h=>
+    (!q || h.title.toLowerCase().includes(q) || h.region.toLowerCase().includes(q)) &&
+    (!r || h.region===r) &&
+    (!t || h.type===t) &&
+    (h.price<=p)
+  ));
+}
+
+/* ===== ADMIN ===== */
+function openAdmin(){
+  const pw = sessionStorage.getItem('nh_admin');
+  if(pw!=='1'){
+    const p = prompt('Admin password:');
+    if(p!=='admin123'){ if(p!==null) alert('Wrong password'); return; }
+    sessionStorage.setItem('nh_admin','1');
+  }
+  document.getElementById('adminPanel').style.display='block';
+  renderAdminList();
+  resetForm();
+}
+function closeAdmin(){ document.getElementById('adminPanel').style.display='none'; }
+function renderAdminList(){
+  const wrap = document.getElementById('adminList');
+  document.getElementById('adminCount').textContent = LISTINGS.length;
+  wrap.innerHTML = LISTINGS.map(h=>`
+    <div style="background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;justify-content:space-between;gap:10px;align-items:center">
+      <div style="min-width:0;flex:1">
+        <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.title}</div>
+        <div style="font-size:11px;color:var(--muted)">${h.region} · ${h.type} · KES ${h.price.toLocaleString()}</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0">
+        <button onclick="toggleVacant(${h.id})" title="Toggle vacancy" style="background:${h.vacant?'#16a34a':'#555'};color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">${h.vacant?'Vacant':'Occupied'}</button>
+        <button onclick="editListing(${h.id})" style="background:var(--accent);color:#1a1206;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">Edit</button>
+        <button onclick="deleteListing(${h.id})" style="background:#ef4444;color:#fff;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">×</button>
+      </div>
+    </div>`).join('');
+}
+function resetForm(){
+  document.getElementById('formTitle').textContent='➕ Add New Listing';
+  ['id','title','region','price','lat','lng','landlord','phone','agent'].forEach(k=>document.getElementById('f_'+k).value='');
+  document.getElementById('f_type').value='';
+  document.getElementById('f_vacant').checked=true;
+}
+function editListing(id){
+  const h = LISTINGS.find(x=>x.id===id); if(!h) return;
+  document.getElementById('formTitle').textContent='✏ Edit Listing';
+  document.getElementById('f_id').value=h.id;
+  ['title','region','type','price','lat','lng','landlord','phone','agent'].forEach(k=>document.getElementById('f_'+k).value=h[k]);
+  document.getElementById('f_vacant').checked=!!h.vacant;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function saveListing(){
+  const id = document.getElementById('f_id').value;
+  const data = {
+    title:f_title.value, region:f_region.value, type:f_type.value,
+    price:+f_price.value, lat:+f_lat.value, lng:+f_lng.value,
+    landlord:f_landlord.value, phone:f_phone.value, agent:f_agent.value,
+    vacant:f_vacant.checked
+  };
+  if(id){
+    const h = LISTINGS.find(x=>x.id==id); const wasVacant = h.vacant;
+    Object.assign(h,data);
+    if(!wasVacant && h.vacant) notifyVacant(h);
+  } else {
+    data.id = Math.max(0,...LISTINGS.map(x=>x.id))+1;
+    LISTINGS.push(data);
+    if(data.vacant) notifyVacant(data);
+  }
+  saveStore(); renderAdminList(); applyFilters(); resetForm();
+}
+function deleteListing(id){
+  if(!confirm('Delete this listing?')) return;
+  LISTINGS = LISTINGS.filter(x=>x.id!==id);
+  saveStore(); renderAdminList(); applyFilters();
+}
+function toggleVacant(id){
+  const h = LISTINGS.find(x=>x.id===id); if(!h) return;
+  h.vacant = !h.vacant;
+  saveStore(); renderAdminList(); applyFilters();
+  if(h.vacant) notifyVacant(h);
+}
+function notifyVacant(h){
+  const bar = document.getElementById('notifyBar');
+  document.getElementById('notifyText').textContent = `🔔 New vacancy: ${h.title} — ${h.region} · KES ${h.price.toLocaleString()}/mo`;
+  bar.style.display='block';
+  // also browser notification if granted
+  if('Notification' in window){
+    if(Notification.permission==='granted'){
+      new Notification('NyumbaHunt KE — Vacant!',{body:`${h.title} · ${h.region} · KES ${h.price.toLocaleString()}/mo`});
+    } else if(Notification.permission!=='denied'){
+      Notification.requestPermission();
+    }
+  }
+}
+
+render(LISTINGS);
+</script>
+</body>
+</html>
+</script>
+</body>
+</html>
